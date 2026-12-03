@@ -17,14 +17,17 @@ module Shelterluv
     DEFAULT_WAIT = 5
     MAX_WAIT = 120
 
+    # `logger` gets a line per request at debug and a line per retry at
+    # warn; the token and the bodies are never logged.
     def initialize(base_url:, token:, max_retries: 4, open_timeout: 15, read_timeout: 60,
-                   user_agent: "shelterluv-ruby/#{VERSION}", sleeper: Kernel.method(:sleep))
+                   user_agent: "shelterluv-ruby/#{VERSION}", logger: nil, sleeper: Kernel.method(:sleep))
       @base = URI(base_url.end_with?("/") ? base_url : "#{base_url}/")
       @token = token
       @max_retries = max_retries
       @open_timeout = open_timeout
       @read_timeout = read_timeout
       @user_agent = user_agent
+      @logger = logger
       @sleeper = sleeper
     end
 
@@ -47,7 +50,9 @@ module Shelterluv
     end
 
     def perform(verb, uri, body = nil)
+      started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       response = with_retries { deliver(build_request(verb, uri, body)) }
+      log_request(verb, uri, response, started)
       parsed = parse(response.body)
       return parsed if response.is_a?(Net::HTTPSuccess)
 
@@ -85,7 +90,11 @@ module Shelterluv
         return response unless RETRIABLE.include?(response.code.to_i) && retries < @max_retries
 
         retries += 1
-        @sleeper.call(wait_for(response, retries))
+        seconds = wait_for(response, retries)
+        log(:warn) do
+          "Shelterluv answered #{response.code}; waiting #{seconds}s before retry #{retries} of #{@max_retries}"
+        end
+        @sleeper.call(seconds)
       end
     end
 
@@ -93,6 +102,17 @@ module Shelterluv
     def wait_for(response, retries)
       seconds = Integer(response["Retry-After"], exception: false) || (DEFAULT_WAIT * retries)
       seconds.clamp(1, MAX_WAIT)
+    end
+
+    def log(level, &)
+      @logger&.public_send(level, &)
+    end
+
+    def log_request(verb, uri, response, started)
+      log(:debug) do
+        seconds = (Process.clock_gettime(Process::CLOCK_MONOTONIC) - started).round(2)
+        "#{verb.to_s.upcase} #{uri.request_uri} #{response.code} (#{seconds}s)"
+      end
     end
 
     def parse(text)

@@ -18,6 +18,7 @@ require_relative "shelterluv/resources/people"
 require_relative "shelterluv/resources/vaccines"
 require_relative "shelterluv/resources/partners"
 require_relative "shelterluv/client"
+require_relative "shelterluv/configuration"
 
 # A Ruby client for the Shelterluv API.
 module Shelterluv

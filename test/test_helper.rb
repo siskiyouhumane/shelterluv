@@ -5,6 +5,8 @@ $LOAD_PATH.unshift File.expand_path("../lib", __dir__)
 require "shelterluv"
 
 require "json"
+require "logger"
+require "stringio"
 require "minitest/autorun"
 require "webmock/minitest"
 

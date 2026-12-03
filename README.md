@@ -107,17 +107,34 @@ Everything raised on purpose is a `Shelterluv::Error`.
 | `ServerError` | 5xx after the retries ran out |
 | `ClientError` | Any other 4xx (and the parent of the 4xx classes above) |
 
-### Options
+### Configuration
+
+Pass everything to `Client.new`, or set it once and use the shared client:
 
 ```ruby
-Shelterluv::Client.new(
-  api_key: "...",
-  base_url: "https://new.shelterluv.com",   # the versioned path is added per request
-  max_retries: 4,                            # on 429 and 5xx
-  open_timeout: 15, read_timeout: 60,        # seconds
-  user_agent: "myapp/1.0"
-)
+# config/initializers/shelterluv.rb
+Shelterluv.configure do |config|
+  config.api_key = ENV.fetch("SHELTERLUV_API_KEY")
+  config.logger = Rails.logger          # optional
+end
+
+Shelterluv.client.animals.each { |animal| ... }   # the shared client, built from the configuration
+Shelterluv::Client.new(user_agent: "x")          # a client taking the rest from the configuration
 ```
+
+| Setting | Default | |
+| --- | --- | --- |
+| `api_key` | none | Required, here or on `Client.new` |
+| `base_url` | `https://new.shelterluv.com` | The versioned path is added per request |
+| `max_retries` | 4 | On 429 and 5xx |
+| `open_timeout`, `read_timeout` | 15, 60 | Seconds |
+| `user_agent` | `shelterluv-ruby/VERSION` | |
+| `logger` | none | A `Logger` (or anything with `debug` and `warn`) |
+
+The logger gets one line per request at debug level (`GET /...path 200 (0.21s)`)
+and one per retry at warn level. The key and the bodies are never logged.
+`Shelterluv.reset!` forgets the configuration and the shared client, which tests
+may want.
 
 ### Things worth knowing about the API
 
