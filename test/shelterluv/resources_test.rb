@@ -62,6 +62,11 @@ module Shelterluv
       assert_equal "1503822", client.people.find(1_503_822).internal_id
     end
 
+    def test_a_blank_id_is_refused_rather_than_sent
+      assert_raises(ArgumentError) { client.people.find("") }
+      assert_raises(ArgumentError) { client.animals.events(nil).list }
+    end
+
     def test_a_missing_record_raises_not_found
       stub_request(:get, "#{BASE}/api/v1/animals/9").to_return(json_response({}, status: 404))
 

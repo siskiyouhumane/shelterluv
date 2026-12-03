@@ -61,9 +61,16 @@ module Shelterluv
           "Integrations, API Keys."
       end
 
+      # A path from literal segments and ids. An id with anything unusual
+      # in it is percent-encoded; a blank one is refused, since the path
+      # without it would name the whole feed.
       def path(*parts)
-        parts.map { |part| part.to_s.match?(LITERAL) ? part.to_s : URI::DEFAULT_PARSER.escape(part.to_s, UNSAFE) }
-             .join("/")
+        parts.map do |part|
+          text = part.to_s
+          raise ArgumentError, "a blank id can't go in a path (#{parts.inspect})" if text.strip.empty?
+
+          text.match?(LITERAL) ? text : URI::DEFAULT_PARSER.escape(text, UNSAFE)
+        end.join("/")
       end
 
       LITERAL = %r{\A[A-Za-z0-9_./-]+\z}
