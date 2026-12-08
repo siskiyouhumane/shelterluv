@@ -4,6 +4,11 @@ A Ruby client for the [Shelterluv](https://www.shelterluv.com) API. It
 covers every endpoint Shelterluv documents: the animal, people, event and
 vaccine feeds, each animal's events and vaccines, and partner lookups.
 
+> Built and maintained by the [Siskiyou Humane Society](https://siskiyouhumane.org),
+> a nonprofit animal shelter in Siskiyou County, California. If this gem is useful
+> to you, please consider [making a donation](https://siskiyouhumane.org/support/donate)
+> to help the animals in our care.
+
 - No dependencies beyond Ruby's standard library (`net/http` and `json`).
 - Pagination handled for you: `list` gives one page, `each` walks them all.
 - Waits out rate limits (`429`, honouring `Retry-After`) and passing server
@@ -20,8 +25,13 @@ The Shelterluv API is read-only; there is nothing here that writes.
 
 Requires Ruby 3.2 or newer.
 
+```sh
+gem install shelterluv
+```
+
+Or in a `Gemfile`:
+
 ```ruby
-# Gemfile
 gem "shelterluv"
 ```
 
@@ -151,12 +161,16 @@ may want.
 ## Development
 
 ```sh
+git clone https://github.com/siskiyouhumane/shelterluv
+cd shelterluv
 bundle install
 bundle exec rake      # tests and RuboCop
 ```
 
+The tests stub the API with WebMock; nothing touches the network.
+
 Extracted from [giveluv](https://github.com/siskiyouhumane/giveluv), which
-syncs Shelterluv people into Givebutter.
+syncs Shelterluv people into Givebutter and uses this gem to read them.
 
 ## License
 

@@ -20,12 +20,14 @@ module Shelterluv
 
       # One page of `path`. `key` is the name the records are listed under
       # in the envelope ("people"). `offset` and `limit` ride in `params`.
+      # The page after this one starts where its limit ends, or, when no
+      # limit was asked for, after as many records as it holds.
       def page_of(path, params, key:, record:)
         offset = Integer(params.fetch(:offset, 0))
         limit = params[:limit] && Integer(params[:limit])
         body = scoped { http.get(path, params) }
-        Page.from(body, key: key, record: record, offset: offset, limit: limit) do
-          page_of(path, params.merge(offset: offset + MAX_LIMIT), key: key, record: record)
+        page = Page.from(body, key: key, record: record, offset: offset, limit: limit) do
+          page_of(path, params.merge(offset: offset + (limit || page.size)), key: key, record: record)
         end
       end
 
@@ -44,8 +46,13 @@ module Shelterluv
         end
       end
 
+      # One record. Shelterluv answers an id it doesn't know with a 200
+      # that says `"success": 0`; that is a failure, not an empty record.
       def one(path, record:)
-        record.new(scoped { http.get(path) })
+        body = scoped { http.get(path) }
+        raise APIError.new(status: 200, body: body) unless Page.success?(body)
+
+        record.new(body)
       end
 
       # Shelterluv answers a feed outside the key's scope with an empty 403
@@ -69,8 +76,13 @@ module Shelterluv
           text = part.to_s
           raise ArgumentError, "a blank id can't go in a path (#{parts.inspect})" if text.strip.empty?
 
-          text.match?(LITERAL) ? text : URI::DEFAULT_PARSER.escape(text, UNSAFE)
+          text.match?(LITERAL) ? text : percent_encode(text)
         end.join("/")
+      end
+
+      # Every byte outside the unreserved set, as %XX.
+      def percent_encode(text)
+        text.b.gsub(UNSAFE) { |byte| format("%%%02X", byte.ord) }
       end
 
       LITERAL = %r{\A[A-Za-z0-9_./-]+\z}

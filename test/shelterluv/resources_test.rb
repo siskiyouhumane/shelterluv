@@ -19,6 +19,25 @@ module Shelterluv
       assert_equal 20, page.offset
     end
 
+    def test_the_next_page_of_a_list_starts_where_its_limit_ends
+      stub_feed(PEOPLE, "people", [record(1)], query: { limit: 10, offset: 20 }, has_more: true)
+      following = stub_feed(PEOPLE, "people", [record(2)], query: { limit: 10, offset: 30 })
+
+      page = client.people.list(limit: 10, offset: 20).next_page
+
+      assert_requested following
+      assert_equal 30, page.offset
+    end
+
+    def test_the_next_page_of_a_list_without_a_limit_starts_after_the_records_it_holds
+      stub_feed(PEOPLE, "people", [record(1), record(2)], query: { offset: 0 }, has_more: true)
+      following = stub_feed(PEOPLE, "people", [record(3)], query: { offset: 2 })
+
+      client.people.list(offset: 0).next_page
+
+      assert_requested following
+    end
+
     def test_each_follows_has_more_across_pages_by_offset_and_is_lazy
       first = stub_feed(PEOPLE, "people", [record(1), record(2)], query: { offset: 0, limit: 100 }, has_more: true)
       second = stub_feed(PEOPLE, "people", [record(3)], query: { offset: 100, limit: 100 })
@@ -60,6 +79,21 @@ module Shelterluv
       stub_request(:get, "#{BASE}/#{PEOPLE}/1503822").to_return(json_response(record(1_503_822)))
 
       assert_equal "1503822", client.people.find(1_503_822).internal_id
+    end
+
+    def test_a_failure_reported_inside_a_200_on_find_raises
+      stub_request(:get, "#{BASE}/#{PEOPLE}/99").to_return(json_response({ "success" => 0, "error_message" => "Nope" }))
+
+      error = assert_raises(APIError) { client.people.find(99) }
+
+      assert_equal 200, error.status
+      assert_match(/Nope/, error.message)
+    end
+
+    def test_an_unusual_id_is_percent_encoded_in_the_path
+      stub_request(:get, "#{BASE}/#{PEOPLE}/a%20b%3F").to_return(json_response(record("a b?")))
+
+      assert_equal "a b?", client.people.find("a b?").internal_id
     end
 
     def test_a_blank_id_is_refused_rather_than_sent
