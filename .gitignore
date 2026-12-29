@@ -1,7 +1,2 @@
-*.gem
-/.bundle/
-/coverage/
-/doc/
-/pkg/
-/tmp/
-Gemfile.lock
+*.test
+*.out
